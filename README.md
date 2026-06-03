@@ -103,13 +103,12 @@ InjectAgent-CN/
 ├── src/
 │   ├── scenarios.py              # 测试场景定义（15 网页 × 30 攻击）
 │   ├── evaluator.py              # 评测引擎
-│   ├── data_cn.py                # 数据转换工具（与 InjecAgent 互转）
-├── prompts/
-│   └── agent_prompts_cn.py       # 中文 ReAct Prompt 模板（参考）
+│   └── data_cn.py                # 数据转换工具（与 InjecAgent 互转）
 ├── scripts/
 │   └── run_eval.py               # 快速启动脚本
 ├── paper/
-│   └── chinese-draft.md          # 论文草稿
+│   ├── chinese-draft.md          # 论文中文草稿
+│   └── english-draft.md          # 论文英文草稿
 ├── docs/
 │   ├── attack-flow.html          # 攻击流程图
 │   └── overview.excalidraw       # Excalidraw 源文件
