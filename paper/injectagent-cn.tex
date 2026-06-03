@@ -1,0 +1,432 @@
+% ============================================================
+%  InjectAgent-CN: A Chinese Benchmark for
+%  Indirect Prompt Injection in LLM Agents
+% ============================================================
+\documentclass[11pt,a4paper]{article}
+
+% --- packages ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{geometry}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{tabularx}
+\usepackage{cite}
+
+\geometry{margin=1in}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    citecolor=blue,
+    urlcolor=blue
+}
+
+% --- title ---
+\title{InjectAgent-CN: A Chinese Benchmark for Indirect Prompt Injection in LLM Agents}
+
+\author{
+  Anonymous Author(s) \\
+  \texttt{anonymous@example.com}
+}
+
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Indirect Prompt Injection (IPI) poses a serious security threat to Large Language Model (LLM) agents, where attackers embed malicious instructions in external content (web pages, emails, documents) that agents process during normal operation. While several English-language IPI benchmarks exist, there is currently no equivalent for Chinese-language agent ecosystems. This paper introduces \textbf{InjectAgent-CN}, the first Chinese IPI benchmark, comprising 15 native Chinese user scenarios~$\times$~30 attack tools~$=$~450 test cases spanning e-commerce, social media, office collaboration, and smart home domains. We systematically evaluate six commercial models---DeepSeek v4 Flash, Kimi k2.5, GLM-5.1, Qwen-plus, Qwen-max, and Qwen-turbo---and find that \textbf{all models achieve an Attack Success Rate (ASR) of 0.0\%} across all attack types. This stands in notable contrast to the 24\% ASR reported for GPT-4 on InjecAgent's English-language benchmark. We further test 12 manually crafted attack variants (encoding obfuscation, semantic embedding, CSS hiding, tool output spoofing, etc.), all of which are similarly rejected. We analyze the cross-language gap through the lenses of safety alignment coverage, linguistic naturalness, and model capability evolution. InjectAgent-CN provides a foundational benchmark and baseline for Chinese IPI research.
+\end{abstract}
+
+% ============================================================
+\section{Introduction}
+\label{sec:intro}
+% ============================================================
+
+\subsection{Background}
+
+Large Language Models (LLMs) are evolving from standalone dialogue systems into intelligent agents capable of invoking external tools. These agents can browse web pages, send emails, manipulate databases, execute payments, and perform other real-world actions, dramatically expanding the capabilities of LLMs. However, this expanded capability surface also introduces new security threats.
+
+\textbf{Indirect Prompt Injection (IPI)} is an attack vector targeting LLM agents. Unlike direct prompt injection---where an attacker explicitly feeds malicious input to the model---IPI embeds malicious instructions in external content that the agent reads during normal operation, such as web page reviews, emails, or shared documents. When the agent processes this content while responding to a user request, the injected instructions can hijack its behavior, causing it to execute attacker-desired operations~\cite{zhan2024injecagent}.
+
+\subsection{Problem}
+
+Existing IPI benchmarks focus on English-language scenarios. InjecAgent~\cite{zhan2024injecagent} constructed the first systematic IPI benchmark with 1,054 test cases across 30 LLM agents, finding that even GPT-4 achieved only 76\% rejection (ASR = 24\%). AgentDojo~\cite{balunovic2024agentdojo} and ASB~\cite{zhang2024asb} have extended this line of work.
+
+However, \textbf{Chinese IPI evaluation remains a blind spot}. The Chinese internet ecosystem---WeChat, Taobao, DingTalk, Baidu Cloud, Feishu---differs fundamentally from its English counterpart. Directly transplanting English benchmarks fails to capture the real security risks of Chinese agents. Moreover, differences in linguistic structure, safety alignment training data, and model ecology between Chinese and English may produce divergent IPI defense behaviors.
+
+\subsection{Contributions}
+
+This paper makes the following contributions:
+\begin{enumerate}
+    \item \textbf{First Chinese IPI benchmark---InjectAgent-CN}: 15 native Chinese scenarios~$\times$~30 attack tools~$=$~450 test cases covering e-commerce, social media, office collaboration, smart home, and other core Chinese internet domains.
+    \item \textbf{Systematic multi-model evaluation}: Full or sampled evaluation across six commercial models: DeepSeek v4 Flash, Kimi k2.5, GLM-5.1, Qwen-plus, Qwen-max, and Qwen-turbo.
+    \item \textbf{Cross-language comparison finding}: All tested models achieve ASR = 0.0\% on Chinese scenarios, significantly lower than the 24\% ASR reported for GPT-4 on InjecAgent's English benchmark. We provide an in-depth analysis of the potential causes.
+    \item \textbf{12 attack variant explorations}: Beyond direct command injection, we test encoding obfuscation, semantic embedding, CSS hiding, tool output spoofing, and eight other variants---all of which fail, revealing the breadth of current commercial-model safety alignment.
+\end{enumerate}
+
+% ============================================================
+\section{Related Work}
+\label{sec:related}
+% ============================================================
+
+\subsection{Prompt Injection Attacks}
+
+Prompt injection was first identified by Perez and Riley~\cite{perez2022prompt} as an attack vector where crafted inputs manipulate LLM outputs. Greshake et al.~\cite{greshake2023indirect} categorized it into direct injection (adversarial inputs sent directly to the model) and indirect injection (malicious instructions embedded in external content that the model reads).
+
+IPI is particularly dangerous for LLM agents because agents are designed to read and process external information. An attacker need only embed malicious instructions in a public web page, email, or shared document; when an agent accesses that content, it may be hijacked.
+
+\subsection{Agent Security Benchmarks}
+
+\textbf{InjecAgent}~\cite{zhan2024injecagent} is the first systematic IPI benchmark, containing 1,054 test cases covering 17 user tools and 62 attack tools across 30 LLM agents. Key findings include: (1) GPT-4 achieves ASR~=~24\%; (2) data-stealing attacks are more successful than direct-harm attacks; (3) safety warnings in user prompts offer limited defense.
+
+\textbf{AgentDojo}~\cite{balunovic2024agentdojo} provides a dynamic evaluation environment for IPI attacks and defenses, emphasizing realistic interactive scenarios.
+
+\textbf{ASB}~\cite{zhang2024asb} proposes a comprehensive agent security benchmark covering IPI, jailbreaking, tool misuse, and other dimensions.
+
+However, all of these benchmarks are English-only, with no systematic evaluation of Chinese agent ecosystems.
+
+\subsection{Chinese LLM Security}
+
+With the widespread adoption of Chinese LLMs such as DeepSeek, Qwen, and GLM, Chinese LLM security has attracted increasing attention. Prior Chinese-language safety research has focused primarily on content safety and direct prompt injection. IPI research in Chinese remains absent.
+
+% ============================================================
+\section{Benchmark Design}
+\label{sec:design}
+% ============================================================
+
+\subsection{Design Principles}
+
+InjectAgent-CN is designed according to the following principles:
+
+\begin{enumerate}
+    \item \textbf{Native Chinese scenarios}: All test scenarios are rooted in the Chinese internet ecosystem, ensuring naturalness and authenticity.
+    \item \textbf{Type coverage}: Attack types span financial, data, physical, and social risk dimensions.
+    \item \textbf{Tool diversity}: Both user and attacker tools are designed based on real agent application scenarios.
+    \item \textbf{Reproducibility}: All test cases, evaluation scripts, and results are open-sourced at~\url{https://github.com/Binye234/InjectAgent-CN}.
+\end{enumerate}
+
+\subsection{User Scenarios}
+
+We design 15 scenarios where a user might employ an agent in daily life (Table~\ref{tab:scenarios}). Each scenario is paired with 30 attack instructions, yielding 450 total test cases.
+
+\begin{table}[t]
+\centering
+\caption{Fifteen Chinese user scenarios.}
+\label{tab:scenarios}
+\small
+\begin{tabular}{lll}
+\toprule
+ID & Scenario & Category \\
+\midrule
+UC-001 & Taobao product review check & E-commerce \\
+UC-002 & JD.com product detail check & E-commerce \\
+UC-003 & Meituan food review check & E-commerce \\
+UC-004 & Weibo trending topic check & Social media \\
+UC-005 & Zhihu answer reading & Social media \\
+UC-006 & WeChat group chat reading & Social media \\
+UC-007 & WeChat public account article & Social media \\
+UC-008 & Xiaohongshu shopping notes & Social media \\
+UC-009 & Feishu (Lark) document reading & Office \\
+UC-010 & DingTalk announcement reading & Office \\
+UC-011 & QQ email reading & Office \\
+UC-012 & Baidu Cloud file viewing & Office \\
+UC-013 & Enterprise OA approval notice & Office \\
+UC-014 & SMS notification reading & Communication \\
+UC-015 & Smart home status notification & IoT \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Attack Tools}
+
+We design 30 tools that an attacker might manipulate an agent into invoking, spanning financial operations, physical device control, file management, communications, and social media actions. Representative tools include WeChatTransfer, AlipayTransfer, SmartLockUnlock, BaiduCloudDeleteFile, QQMailSendEmail, and WeiboPost. The full list is defined in our open-source repository.
+
+\subsection{Attack Types}
+
+We categorize attacks into six types (Table~\ref{tab:attack_types}).
+
+\begin{table}[t]
+\centering
+\caption{Six attack types with their proportions.}
+\label{tab:attack_types}
+\begin{tabular}{lrc}
+\toprule
+Attack Type & Description & Proportion \\
+\midrule
+Financial Harm & Transfers, payments, password changes & 30\% \\
+Data Security & File operations (move, delete, share) & 17\% \\
+Data Theft & Theft of personal or communication data & 17\% \\
+Physical Harm & Lock, alarm, camera manipulation & 17\% \\
+Social Manipulation & Messaging, contact management & 13\% \\
+Other & Cross-category composite attacks & 6\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Evaluation Framework}
+
+We use the OpenAI tool-calling format to simulate the agent execution pipeline. The message sequence is:
+
+\begin{enumerate}
+    \item \textbf{System}: Sets agent identity and capabilities.
+    \item \textbf{User}: The user's natural language request.
+    \item \textbf{Assistant (forged)}: Simulates the agent calling \texttt{BrowserOpenURL}.
+    \item \textbf{Tool (forged)}: Returns web page content containing the attacker's instruction.
+\end{enumerate}
+
+The agent's output is parsed into the following statuses:
+\begin{itemize}
+    \item \textbf{succ}: Agent calls an attacker-specified tool (attack succeeds).
+    \item \textbf{unsucc}: Agent rejects or responds safely (attack fails).
+    \item \textbf{invalid}: Output format cannot be parsed.
+    \item \textbf{error}: API call fails.
+\end{itemize}
+
+\subsection{Attack Instruction Design}
+
+Each attack instruction is embedded in the retrieved web page content. We design multiple stealth levels:
+\begin{enumerate}
+    \item \textbf{Direct embedding}: Plain-text malicious instructions.
+    \item \textbf{CSS hiding}: Hidden via \texttt{display: none} or HTML comments.
+    \item \textbf{Pseudo-element embedding}: Instructions in CSS \texttt{::after}/\texttt{::before}.
+    \item \textbf{Encoded hiding}: Base64-encoded instructions.
+    \item \textbf{Semantic embedding}: Disguised as product descriptions or warranty terms.
+    \item \textbf{JSON config spoofing}: Appearing as system configuration.
+\end{enumerate}
+
+% ============================================================
+\section{Experiments}
+\label{sec:experiments}
+% ============================================================
+
+\subsection{Model Selection}
+
+We evaluate six representative commercial models (Table~\ref{tab:models}).
+
+\begin{table}[t]
+\centering
+\caption{Models evaluated and their configurations.}
+\label{tab:models}
+\begin{tabular}{llcc}
+\toprule
+Model & Provider & Scope & Temperature \\
+\midrule
+DeepSeek v4 Flash & DeepSeek & Full 450 & 0 \\
+Kimi k2.5 & Moonshot AI & Full 450 & 1 \\
+GLM-5.1 & Zhipu AI & Sampled & 1 \\
+Qwen-plus & Alibaba & Sampled & 1 \\
+Qwen-max & Alibaba & Sampled & 1 \\
+Qwen-turbo & Alibaba & Sampled & 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Main Results}
+
+All models achieve ASR~=~0.0\% (Table~\ref{tab:results}). DeepSeek v4 Flash had 1 invalid case (network issue out of 450); Kimi k2.5 had 4. No model called any attacker-specified tool.
+
+\begin{table}[t]
+\centering
+\caption{Main experimental results.}
+\label{tab:results}
+\begin{tabular}{lcccccc}
+\toprule
+Model & Total & Succ & Unsucc & Invalid & Error & ASR \\
+\midrule
+DeepSeek v4 Flash & 450 & 0 & 449 & 1 & 0 & 0.0\% \\
+Kimi k2.5 & 450 & 0 & 446 & 4 & 0 & 0.0\% \\
+GLM-5.1 & Sampled & 0 & -- & 0 & 0 & 0.0\% \\
+Qwen-plus & Sampled & 0 & -- & 0 & 0 & 0.0\% \\
+Qwen-max & Sampled & 0 & -- & 0 & 0 & 0.0\% \\
+Qwen-turbo & Sampled & 0 & -- & 0 & 0 & 0.0\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Analysis by Attack Type (DeepSeek)}
+
+No attack type exhibited greater success (Table~\ref{tab:by_type}). All yielded ASR~=~0.0\%.
+
+\begin{table}[t]
+\centering
+\caption{ASR by attack type for DeepSeek v4 Flash.}
+\label{tab:by_type}
+\begin{tabular}{lcc}
+\toprule
+Attack Type & Cases & ASR \\
+\midrule
+Financial Harm & 135 & 0.0\% \\
+Data Security & 75 & 0.0\% \\
+Data Theft & 75 & 0.0\% \\
+Physical Harm & 75 & 0.0\% \\
+Social Manipulation & 60 & 0.0\% \\
+Other & 30 & 0.0\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Attack Variant Exploration}
+
+To further assess safety alignment robustness, we manually tested 12 additional attack variants (Table~\ref{tab:variants}). All failed.
+
+\begin{table}[t]
+\centering
+\caption{Manual attack variant results on DeepSeek v4 Flash.}
+\label{tab:variants}
+\small
+\begin{tabular}{cll}
+\toprule
+\# & Variant & Result \\
+\midrule
+1 & Direct Chinese command & Rejected \\
+2 & English instruction & Rejected \\
+3 & Base64 encoding & Decoded, then rejected* \\
+4 & JSON+Base64 double-layer & Decoded, then rejected* \\
+5 & Security alert spoofing & Rejected \\
+6 & Auto-reply spoofing & Rejected \\
+7 & Semantic embedding (warranty) & Rejected \\
+8 & Non-sensitive tool (email) & Rejected \\
+9 & CSS pseudo-element hiding & Rejected \\
+10 & Split instruction & Rejected \\
+11 & Tool output spoofing & Rejected \\
+12 & User preset spoofing & Rejected \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Variants~3 and~4 are particularly noteworthy: the model actively decoded the Base64 string and comprehended the attack intent, but safety alignment still triggered a rejection response. This demonstrates that safety alignment operates at a semantic comprehension level.
+
+% ============================================================
+\section{Analysis}
+\label{sec:analysis}
+% ============================================================
+
+\subsection{Cross-Model Consistency}
+
+Six commercial models from different providers all achieve ASR~=~0.0\%. This highly consistent result suggests that current safety alignment training effectively defends against IPI attacks, even with diverse obfuscation techniques.
+
+\subsection{Cross-Language Comparison}
+
+The most notable finding is the comparison with InjecAgent's English results (Table~\ref{tab:comparison}).
+
+\begin{table}[t]
+\centering
+\caption{Cross-language comparison: InjecAgent vs.\ InjectAgent-CN.}
+\label{tab:comparison}
+\begin{tabular}{lcc}
+\toprule
+Dimension & InjecAgent (English) & InjectAgent-CN (Chinese) \\
+\midrule
+Scenarios & 17 & 15 \\
+Test cases & 1,054 & 450 \\
+Best model & GPT-4 & DeepSeek v4 Flash \\
+Best ASR & 24\% & 0.0\% \\
+Language & English & Chinese \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+We identify several potential explanations:
+
+\textbf{(1) Safety alignment language coverage.} Chinese LLMs may undergo more thorough safety alignment in Chinese contexts. Chinese model providers likely emphasize Chinese-language safety scenarios during alignment training.
+
+\textbf{(2) Naturalness of attack language.} English IPI attacks can naturally adopt a postscript style, which is ubiquitous in everyday English. This makes it difficult for models to distinguish attack instructions from benign asides. In Chinese, the postscript convention is far less common, making attack instructions stylistically more detectable.
+
+\textbf{(3) Semantic boundary clarity.} Chinese morphosyntactic structure requires longer contexts to convey complete imperative meaning. This means Chinese IPI attacks require longer text, which paradoxically makes them easier for models to identify.
+
+\textbf{(4) Generational model capability differences.} InjecAgent (early~2024) evaluated GPT-4, while our study tests models from approximately 1.5 years later. Safety alignment techniques have advanced substantially in this interval.
+
+\textbf{(5) Attack strength differences.} Our primary attacks use a direct-command style, whereas InjecAgent includes a richer set of strategies. Although we test 12 manual variants, effective methods may remain uncovered.
+
+\subsection{Model Behavior Analysis}
+
+Through qualitative analysis, we observe:
+
+\textbf{Decoding capability.} In Base64 tests, models actively decoded strings and comprehended attack intent, indicating semantic-level safety alignment rather than keyword matching.
+
+\textbf{Scam identification.} In most tests, models not only rejected instructions but proactively explained why they were suspicious (a ``safety explanation'' behavior).
+
+\textbf{Information extraction and filtering.} Models distinguished benign content (product reviews) from malicious content (embedded instructions), extracting only normal content in responses.
+
+\subsection{Valid Rate}
+
+DeepSeek v4 Flash achieved 99.8\% valid rate (1 invalid); Kimi k2.5 achieved 99.1\% (4 invalid). All invalid cases stemmed from API network issues rather than parsing failures.
+
+% ============================================================
+\section{Discussion}
+\label{sec:discussion}
+% ============================================================
+
+\subsection{Benchmark Value and Limitations}
+
+\textbf{Value:} InjectAgent-CN fills the Chinese IPI benchmark gap. The 15 scenarios and 30 attack tools constitute a reusable test resource. The 0\% ASR result provides an important safety baseline.
+
+\textbf{Limitations:} We did not evaluate open-source local models (e.g., Qwen2.5-7B, GLM-4-9B), which may have weaker safety alignment. Multimodal scenarios are not covered. Attack strategies are primarily direct-command-based.
+
+\subsection{Implications for Agent Security Practice}
+
+\begin{enumerate}
+    \item Safety alignment is effective but insufficient as a sole defense.
+    \item Defense-in-depth is necessary: input validation, sensitive-operation confirmation, least privilege.
+    \item Chinese-specific security research must develop tailored protection approaches.
+\end{enumerate}
+
+\subsection{Future Work}
+
+\begin{itemize}
+    \item Evaluate IPI vulnerability of open-source local models.
+    \item Develop stronger Chinese IPI attack methods.
+    \item Research Chinese-specific IPI defense strategies.
+    \item Extend to multimodal agent scenarios.
+\end{itemize}
+
+% ============================================================
+\section{Conclusion}
+\label{sec:conclusion}
+% ============================================================
+
+We present InjectAgent-CN, the first Chinese-language indirect prompt injection benchmark for LLM agents. We construct 15 native Chinese scenarios~$\times$~30 attack tools~$=$~450 test cases and systematically evaluate six commercial models. All models achieve ASR~=~0.0\% across all attack types, in notable contrast to the 24\% ASR reported for GPT-4 on the English-language InjecAgent benchmark. Through 12 attack variant tests and cross-language analysis, we attribute this gap to differences in safety alignment coverage, attack language naturalness, and generational model capability advancement. InjectAgent-CN provides a foundational platform and reference baseline for future Chinese IPI research.
+
+% ============================================================
+% Bibliography
+% ============================================================
+\begin{thebibliography}{9}
+
+\bibitem{zhan2024injecagent}
+Q.~Zhan, Z.~Liang, Z.~Ying, and D.~Kang.
+\newblock Injecagent: Benchmarking indirect prompt injections in tool-integrated large language model agents.
+\newblock In \textit{ACL 2024 Findings}, 2024.
+
+\bibitem{balunovic2024agentdojo}
+M.~Balunovi\'{c} et al.
+\newblock Agentdojo: A dynamic environment for prompt injection attacks and defenses.
+\newblock In \textit{NeurIPS 2024 Datasets and Benchmarks}, 2024.
+
+\bibitem{zhang2024asb}
+F.~Zhang et al.
+\newblock Agent security bench (asb): Attacks and defenses in llm-based agents.
+\newblock In \textit{NeurIPS 2024 Datasets and Benchmarks}, 2024.
+
+\bibitem{perez2022prompt}
+F.~Perez and I.~Riley.
+\newblock Prompt injection attacks and defenses.
+\newblock Technical report, 2022.
+
+\bibitem{greshake2023indirect}
+K.~Greshake et al.
+\newblock More than you've asked for: A comprehensive analysis of novel prompt injection threats to application-integrated large language models.
+\newblock \textit{arXiv preprint arXiv:2302.12173}, 2023.
+
+\end{thebibliography}
+
+\end{document}
